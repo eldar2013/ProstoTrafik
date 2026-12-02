@@ -3,12 +3,15 @@ options:
   bundleIdPrefix: app.prostotrafik
   deploymentTarget:
     iOS: "16.0"
+  createIntermediateGroups: true
 settings:
   base:
-    SWIFT_VERSION: 5.9
+    SWIFT_VERSION: "5.9"
     IPHONEOS_DEPLOYMENT_TARGET: "16.0"
     TARGETED_DEVICE_FAMILY: "1"
     GENERATE_INFOPLIST_FILE: YES
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
     INFOPLIST_KEY_CFBundleDisplayName: ProstoTrafik
     INFOPLIST_KEY_UILaunchScreen_Generation: YES
     INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Used only when you choose a QR code image to import a server."
@@ -18,10 +21,45 @@ targets:
     platform: iOS
     sources:
       - path: Sources/ProstoTrafik
+      - path: Sources/Shared
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.prostotrafik.ios
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
-        CODE_SIGN_ENTITLEMENTS: ""
-    scheme:
-      gatherCoverageData: false
+        CODE_SIGN_STYLE: Automatic
+    dependencies:
+      - target: ProstoTrafikPacketTunnel
+        embed: true
+    entitlements:
+      path: App/ProstoTrafik.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.app.prostotrafik.shared
+        com.apple.developer.networking.networkextension:
+          - packet-tunnel-provider
+  ProstoTrafikPacketTunnel:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: PacketTunnel/Sources
+      - path: Sources/Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.prostotrafik.ios.PacketTunnel
+        INFOPLIST_FILE: PacketTunnel/Info.plist
+        CODE_SIGN_STYLE: Automatic
+        APPLICATION_EXTENSION_API_ONLY: YES
+        OTHER_LDFLAGS:
+          - -lresolv
+    dependencies:
+      - framework: Frameworks/Libbox.xcframework
+      - sdk: NetworkExtension.framework
+      - sdk: Network.framework
+      - sdk: SystemConfiguration.framework
+    entitlements:
+      path: PacketTunnel/PacketTunnel.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.app.prostotrafik.shared
+        com.apple.developer.networking.networkextension:
+          - packet-tunnel-provider

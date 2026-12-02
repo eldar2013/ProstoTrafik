@@ -1,0 +1,27 @@
+name: ProstoTrafik
+options:
+  bundleIdPrefix: app.prostotrafik
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: 5.9
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    GENERATE_INFOPLIST_FILE: YES
+    INFOPLIST_KEY_CFBundleDisplayName: ProstoTrafik
+    INFOPLIST_KEY_UILaunchScreen_Generation: YES
+    INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Used only when you choose a QR code image to import a server."
+targets:
+  ProstoTrafik:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources/ProstoTrafik
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.prostotrafik.ios
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        CODE_SIGN_ENTITLEMENTS: ""
+    scheme:
+      gatherCoverageData: false

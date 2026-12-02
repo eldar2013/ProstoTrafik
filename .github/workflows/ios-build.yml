@@ -10,25 +10,52 @@ on:
 jobs:
   build:
     runs-on: macos-15
+    timeout-minutes: 90
     steps:
-      - name: Checkout
+      - name: Checkout ProstoTrafik
         uses: actions/checkout@v4
 
       - name: Select Xcode
         run: |
-          XCODE_PATH="$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -n 1)"
-          if [ -n "$XCODE_PATH" ]; then
-            sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
-          fi
           xcodebuild -version
+          xcode-select -p
+
+      - name: Checkout sing-box
+        uses: actions/checkout@v4
+        with:
+          repository: SagerNet/sing-box
+          ref: v1.14.0
+          path: sing-box
+          submodules: recursive
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: sing-box/go.mod
+          cache: true
+          cache-dependency-path: sing-box/go.sum
+
+      - name: Build iOS Libbox
+        working-directory: sing-box
+        run: |
+          go install -v github.com/sagernet/gomobile/cmd/gomobile@v0.1.13
+          go install -v github.com/sagernet/gomobile/cmd/gobind@v0.1.13
+          gomobile init
+          go run ./cmd/internal/build_libbox -target apple -platform ios
+          test -d Libbox.xcframework
 
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Generate project
+      - name: Place Libbox framework
+        run: |
+          mkdir -p Frameworks
+          cp -R sing-box/Libbox.xcframework Frameworks/Libbox.xcframework
+
+      - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build for iOS Simulator
+      - name: Build iOS Simulator targets
         run: |
           xcodebuild \
             -project ProstoTrafik.xcodeproj \
@@ -37,3 +64,13 @@ jobs:
             -configuration Debug \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Upload Xcode build products
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prostotrafik-build-logs
+          path: |
+            ~/Library/Logs/DiagnosticReports
+            build
+          if-no-files-found: ignore

@@ -13,4 +13,4 @@ xcuserdata/
 *.mobileprovision
 *.provisionprofile
 *.cer
-*. pem
+*.pem

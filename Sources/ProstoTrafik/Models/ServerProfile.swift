@@ -1,6 +1,6 @@
 import Foundation
 
-enum ProxyProtocol: String, CaseIterable, Identifiable {
+enum ProxyProtocol: String, CaseIterable, Identifiable, Codable {
     case vless = "VLESS"
     case vmess = "VMess"
     case trojan = "Trojan"
@@ -14,7 +14,7 @@ enum ProxyProtocol: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-struct ServerProfile: Identifiable, Hashable {
+struct ServerProfile: Identifiable, Hashable, Codable {
     let id: UUID
     var name: String
     var protocolType: ProxyProtocol

@@ -60,10 +60,26 @@ jobs:
           xcodebuild \
             -project ProstoTrafik.xcodeproj \
             -scheme ProstoTrafik \
-            -sdk iphonesimulator \
-            -configuration Debug \
+            -sdk iphoneos \
+            -configuration Release \
+            -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/ProstoTrafik.app"
+          test -d "$APP_PATH"
+          mkdir -p build/ipa/Payload
+          cp -R "$APP_PATH" build/ipa/Payload/ProstoTrafik.app
+          (cd build/ipa && zip -qry ../../ProstoTrafik-unsigned.ipa Payload)
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProstoTrafik-unsigned-IPA
+          path: ProstoTrafik-unsigned.ipa
+          if-no-files-found: error
 
       - name: Upload Xcode build products
         if: always()

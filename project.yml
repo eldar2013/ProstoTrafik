@@ -53,6 +53,7 @@ targets:
           - -lresolv
     dependencies:
       - framework: Frameworks/Libbox.xcframework
+      - sdk: UIKit.framework
       - sdk: NetworkExtension.framework
       - sdk: Network.framework
       - sdk: SystemConfiguration.framework

@@ -33,11 +33,19 @@ struct ContentView: View {
                 }
 
                 if profiles.isEmpty {
-                    ContentUnavailableView(
-                        "Пока нет серверов",
-                        systemImage: "server.rack",
-                        description: Text("Нажми «Добавить» и вставь ссылку VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC или WireGuard.")
-                    )
+                    VStack(spacing: 12) {
+                        Image(systemName: "server.rack")
+                            .font(.system(size: 34))
+                            .foregroundStyle(.secondary)
+                        Text("Пока нет серверов")
+                            .font(.headline)
+                        Text("Нажми «Добавить» и вставь ссылку VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC или WireGuard.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding()
                     Spacer()
                 } else {
                     List {

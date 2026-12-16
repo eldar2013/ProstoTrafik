@@ -475,25 +475,53 @@ struct ContentView: View {
 private struct LiquidGlassCard: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular, in: shape)
+        } else {
+            content.background(.ultraThinMaterial, in: shape)
+                .overlay(shape.stroke(.white.opacity(0.24), lineWidth: 0.8))
+                .shadow(color: .black.opacity(0.16), radius: 18, y: 8)
+        }
+        #else
         content.background(.ultraThinMaterial, in: shape)
-            .overlay(shape.stroke(.white.opacity(0.22), lineWidth: 0.8))
-            .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
+            .overlay(shape.stroke(.white.opacity(0.24), lineWidth: 0.8))
+            .shadow(color: .black.opacity(0.16), radius: 18, y: 8)
+        #endif
     }
 }
 
 private struct LiquidGlassRow: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular, in: shape)
+        } else {
+            content.background(.ultraThinMaterial, in: shape)
+                .overlay(shape.stroke(.white.opacity(0.28), lineWidth: 0.8))
+        }
+        #else
         content.background(.ultraThinMaterial, in: shape)
-            .overlay(shape.stroke(.white.opacity(0.28), lineWidth: 0.8))
+            .overlay(shape.stroke(.white.opacity(0.28), lineWidth: 0.8)
+        #endif)
     }
 }
 
 private struct LiquidGlassCircle: ViewModifier {
     func body(content: Content) -> some View {
         let shape = Circle()
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular, in: shape)
+        } else {
+            content.background(.ultraThinMaterial, in: shape)
+                .overlay(shape.stroke(.white.opacity(0.3), lineWidth: 0.8))
+        }
+        #else
         content.background(.ultraThinMaterial, in: shape)
-            .overlay(shape.stroke(.white.opacity(0.3), lineWidth: 0.8))
+            .overlay(shape.stroke(.white.opacity(0.3), lineWidth: 0.8)
+        #endif)
     }
 }
 

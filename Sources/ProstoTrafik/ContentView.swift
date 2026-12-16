@@ -411,6 +411,7 @@ struct ContentView: View {
 
         let selected = profiles.first(where: { $0.source == selectedServerSource })
             ?? importedServers.values.flatMap { $0 }.first(where: { $0.source == selectedServerSource })
+            ?? (try? ShareLinkParser.parse(selectedServerSource))
 
         guard let selected else {
             errorMessage = "Выбранный сервер не найден. Открой подписку и выбери сервер ещё раз."

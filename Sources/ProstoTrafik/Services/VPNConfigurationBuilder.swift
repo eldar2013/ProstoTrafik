@@ -211,10 +211,9 @@ enum VPNConfigurationBuilder {
         if let fingerprint = query["fp"], !fingerprint.isEmpty {
             tls["utls"] = ["enabled": true, "fingerprint": fingerprint]
         }
-        if security == "reality" {
-            guard let publicKey = query["pbk"] ?? query["publickey"], !publicKey.isEmpty else {
-                return
-            }
+        if security == "reality",
+           let publicKey = query["pbk"] ?? query["publickey"],
+           !publicKey.isEmpty {
             tls["reality"] = [
                 "enabled": true,
                 "public_key": publicKey,

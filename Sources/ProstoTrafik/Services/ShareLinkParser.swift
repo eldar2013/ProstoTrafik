@@ -45,7 +45,8 @@ enum ShareLinkParser {
         case "tuic": proto = .tuic
         case "wireguard", "wg": proto = .wireguard
         case "https", "http":
-            return ServerProfile(name: "Подписка", protocolType: .subscription, source: value, host: components?.host, port: components?.port)
+            let subscriptionName = components?.host?.replacingOccurrences(of: "www.", with: "") ?? "VPN"
+            return ServerProfile(name: subscriptionName, protocolType: .subscription, source: value, host: components?.host, port: components?.port)
         default:
             throw ParseError.unsupportedScheme
         }

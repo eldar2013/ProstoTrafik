@@ -40,10 +40,11 @@ final class VPNConnectionManager: ObservableObject {
         tunnelManager.isEnabled = true
 
         try await save(tunnelManager)
-        manager = tunnelManager
+        let savedManager = try await reload(tunnelManager)
+        manager = savedManager
 
         do {
-            try tunnelManager.connection.startVPNTunnel(options: [
+            try savedManager.connection.startVPNTunnel(options: [
                 "configContent": config as NSString
             ])
             refreshStatus()
@@ -77,6 +78,18 @@ final class VPNConnectionManager: ObservableObject {
             return existing
         }
         return NETunnelProviderManager()
+    }
+
+    private func reload(_ manager: NETunnelProviderManager) async throws -> NETunnelProviderManager {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<NETunnelProviderManager, Error>) in
+            manager.loadFromPreferences { error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume(returning: manager)
+                }
+            }
+        }
     }
 
     private func save(_ manager: NETunnelProviderManager) async throws {

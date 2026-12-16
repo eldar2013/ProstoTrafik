@@ -1,4 +1,5 @@
 import SwiftUI
+import Network
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -14,6 +15,8 @@ struct ContentView: View {
     @State private var importText = ""
     @State private var showingImporter = false
     @State private var selectedProfile: ServerProfile?
+    @State private var selectedServerID: UUID?
+    @State private var pingingProfiles: Set<UUID> = []
     @State private var errorMessage: String?
     @State private var showingConnectionNotice = false
 
@@ -172,6 +175,18 @@ struct ContentView: View {
                     .font(.system(size: 21, weight: .semibold))
                     .lineLimit(1)
                 Spacer(minLength: 4)
+                Button {
+                    Task { await pingServers(for: profile) }
+                } label: {
+                    if pingingProfiles.contains(profile.id) {
+                        ProgressView().tint(.white).frame(width: 34, height: 34)
+                    } else {
+                        Image(systemName: "waveform.path").font(.system(size: 16, weight: .semibold)).frame(width: 34, height: 34)
+                    }
+                }
+                .buttonStyle(.plain)
+                .disabled(pingingProfiles.contains(profile.id))
+                .accessibilityLabel("Проверить пинг серверов")
                 Menu {
                     Button { selectedProfile = profile } label: {
                         Label("Подробности", systemImage: "info.circle")
@@ -353,7 +368,9 @@ struct ContentView: View {
     }
 
     private func serverRow(_ profile: ServerProfile) -> some View {
-        Button { selectedProfile = profile } label: {
+        Button {
+            selectedServerID = profile.id
+        } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(profile.name).font(.system(size: 16, weight: .medium))
@@ -361,6 +378,9 @@ struct ContentView: View {
                 }
                 Spacer()
                 Text(profile.latencyMilliseconds.map { "\($0) ms" } ?? "— ms").font(.caption.monospacedDigit())
+                Image(systemName: selectedServerID == profile.id ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 19))
+                    .foregroundStyle(selectedServerID == profile.id ? .green : .white.opacity(0.45))
             }
             .foregroundStyle(.white).padding(13).modifier(LiquidGlassRow())
         }.buttonStyle(.plain)
@@ -392,6 +412,72 @@ struct ContentView: View {
             guard !servers.isEmpty else { errorMessage = "В подписке не найдены поддерживаемые серверы."; return }
             importedServers[profile.id] = servers
         } catch { errorMessage = "Не удалось загрузить подписку: \(error.localizedDescription)" }
+    }
+
+    @MainActor
+    private func pingServers(for profile: ServerProfile) async {
+        guard !pingingProfiles.contains(profile.id) else { return }
+        pingingProfiles.insert(profile.id)
+        defer { pingingProfiles.remove(profile.id) }
+
+        if profile.protocolType != .subscription {
+            let latency = await tcpLatency(host: profile.host, port: profile.port)
+            if let index = profiles.firstIndex(where: { $0.id == profile.id }) {
+                profiles[index].latencyMilliseconds = latency
+            }
+            return
+        }
+
+        if importedServers[profile.id] == nil {
+            await loadSubscription(profile)
+        }
+        guard var servers = importedServers[profile.id], !servers.isEmpty else { return }
+
+        for index in servers.indices {
+            servers[index].latencyMilliseconds = await tcpLatency(
+                host: servers[index].host,
+                port: servers[index].port
+            )
+            importedServers[profile.id] = servers
+        }
+    }
+
+    private func tcpLatency(host: String?, port: Int?) async -> Int? {
+        guard let host, !host.isEmpty,
+              let rawPort = UInt16(exactly: port ?? 443),
+              rawPort > 0,
+              let endpointPort = NWEndpoint.Port(rawValue: rawPort) else { return nil }
+
+        return await withCheckedContinuation { continuation in
+            let connection = NWConnection(host: NWEndpoint.Host(host), port: endpointPort, using: .tcp)
+            let startedAt = DispatchTime.now()
+            var completed = false
+
+            connection.stateUpdateHandler = { state in
+                guard !completed else { return }
+                switch state {
+                case .ready:
+                    completed = true
+                    let elapsed = DispatchTime.now().uptimeNanoseconds - startedAt.uptimeNanoseconds
+                    connection.cancel()
+                    continuation.resume(returning: Int(elapsed / 1_000_000))
+                case .failed, .cancelled:
+                    completed = true
+                    connection.cancel()
+                    continuation.resume(returning: nil)
+                default:
+                    break
+                }
+            }
+
+            connection.start(queue: .main)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                guard !completed else { return }
+                completed = true
+                connection.cancel()
+                continuation.resume(returning: nil)
+            }
+        }
     }
 
     private func websiteURL(for profile: ServerProfile) -> URL? {

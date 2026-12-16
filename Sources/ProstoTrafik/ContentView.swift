@@ -309,8 +309,7 @@ struct ContentView: View {
             tabButton(2, "Настройки", "gearshape")
         }
         .padding(6)
-        .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().stroke(.white.opacity(0.32), lineWidth: 0.8))
+        .modifier(LiquidGlassCapsule())
         .shadow(color: .black.opacity(0.28), radius: 18, y: 8)
     }
 
@@ -481,6 +480,23 @@ struct ContentView: View {
 }
 
 // iOS 26 uses native Liquid Glass; older iOS versions get a material fallback.
+private struct LiquidGlassCapsule: ViewModifier {
+    func body(content: Content) -> some View {
+        let shape = Capsule()
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular, in: shape)
+        } else {
+            content.background(.ultraThinMaterial, in: shape)
+                .overlay(shape.stroke(.white.opacity(0.32), lineWidth: 0.8))
+        }
+        #else
+        content.background(.ultraThinMaterial, in: shape)
+            .overlay(shape.stroke(.white.opacity(0.32), lineWidth: 0.8))
+        #endif
+    }
+}
+
 private struct LiquidGlassCard: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)

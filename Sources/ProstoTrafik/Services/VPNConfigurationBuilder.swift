@@ -187,9 +187,9 @@ enum VPNConfigurationBuilder {
             if let hostHeader = object["host"] as? String, !hostHeader.isEmpty {
                 headers["Host"] = hostHeader
             }
-            var ws: [String: Any] = ["path": object["path"] as? String ?? "/"]
+            var ws: [String: Any] = ["type": "ws", "path": object["path"] as? String ?? "/"]
             if !headers.isEmpty { ws["headers"] = headers }
-            result["transport"] = ["type": "ws"] .merging(ws) { _, new in new }
+            result["transport"] = ws
         } else if network == "grpc" {
             result["transport"] = ["type": "grpc", "service_name": object["path"] as? String ?? ""]
         }

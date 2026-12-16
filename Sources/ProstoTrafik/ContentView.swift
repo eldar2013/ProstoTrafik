@@ -1,6 +1,5 @@
 import SwiftUI
 import Network
-import NetworkExtension
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -8,7 +7,6 @@ import UIKit
 struct ContentView: View {
     @AppStorage("prostotrafik.servers.v1") private var savedProfilesData = Data()
     @AppStorage("prostotrafik.selectedServerSource") private var selectedServerSource = ""
-    @StateObject private var vpnConnection = VPNConnectionManager()
     @Environment(\.openURL) private var openURL
     @State private var selectedTab = 0
     @State private var expandedProfiles: Set<UUID> = []
@@ -21,7 +19,7 @@ struct ContentView: View {
     @State private var selectedServerID: UUID?
     @State private var pingingProfiles: Set<UUID> = []
     @State private var errorMessage: String?
-    @State private var showingConnectionNotice = false
+    @State private var shareItem: ShareItem?
 
     private let ink = Color(red: 0.12, green: 0.13, blue: 0.16)
     private let muted = Color.white.opacity(0.62)
@@ -52,6 +50,10 @@ struct ContentView: View {
             importSheet
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+        }
+        .sheet(item: $shareItem) { item in
+            ShareSheet(activityItems: [item.value])
+                .presentationDetents([.medium, .large])
         }
         .sheet(item: $selectedProfile) { profile in
             ServerDetailView(profile: profile)
@@ -137,12 +139,12 @@ struct ContentView: View {
     private var connectionControl: some View {
         VStack(spacing: 10) {
             Button {
-                Task { await toggleVPNConnection() }
+                shareSelectedServer()
             } label: {
                 ZStack {
                     Circle().fill(.black.opacity(0.72))
-                    Circle().stroke(vpnConnection.status == .connected ? .green : .white.opacity(0.9), lineWidth: 6)
-                    Image(systemName: vpnConnection.status == .connected ? "checkmark" : "power")
+                    Circle().stroke(.white.opacity(0.9), lineWidth: 6)
+                    Image(systemName: "square.and.arrow.up")
                         .font(.system(size: 88, weight: .regular))
                         .foregroundStyle(.white)
                 }
@@ -386,44 +388,15 @@ struct ContentView: View {
     }
 
     private var connectionStatusTitle: String {
-        switch vpnConnection.status {
-        case .connected: return "ПОДКЛЮЧЕНО"
-        case .connecting, .reasserting: return "ПОДКЛЮЧЕНИЕ…"
-        case .disconnecting: return "ОТКЛЮЧЕНИЕ…"
-        default: return "ОТКЛ"
-        }
+        selectedServerSource.isEmpty ? "ВЫБЕРИ СЕРВЕР" : "ПЕРЕДАТЬ В VPN-КЛИЕНТ"
     }
 
-    @MainActor
-    private func toggleVPNConnection() async {
-        switch vpnConnection.status {
-        case .connected, .connecting, .reasserting:
-            vpnConnection.disconnect()
-            return
-        default:
-            break
-        }
-
+    private func shareSelectedServer() {
         guard !selectedServerSource.isEmpty else {
             errorMessage = "Сначала выбери сервер в списке серверов."
             return
         }
-
-        let selected = profiles.first(where: { $0.source == selectedServerSource })
-            ?? importedServers.values.flatMap { $0 }.first(where: { $0.source == selectedServerSource })
-            ?? (try? ShareLinkParser.parse(selectedServerSource))
-
-        guard let selected else {
-            errorMessage = "Выбранный сервер не найден. Открой подписку и выбери сервер ещё раз."
-            return
-        }
-
-        do {
-            let config = try VPNConfigurationBuilder.makeConfig(for: selected)
-            try await vpnConnection.connect(config: config)
-        } catch {
-            errorMessage = "Не удалось запустить VPN: \(error.localizedDescription)"
-        }
+        shareItem = ShareItem(value: selectedServerSource)
     }
 
     private func toggleExpanded(_ profile: ServerProfile) {

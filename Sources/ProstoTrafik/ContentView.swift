@@ -1,11 +1,14 @@
 import SwiftUI
 import Network
+import NetworkExtension
 #if canImport(UIKit)
 import UIKit
 #endif
 
 struct ContentView: View {
     @AppStorage("prostotrafik.servers.v1") private var savedProfilesData = Data()
+    @AppStorage("prostotrafik.selectedServerSource") private var selectedServerSource = ""
+    @StateObject private var vpnConnection = VPNConnectionManager()
     @Environment(\.openURL) private var openURL
     @State private var selectedTab = 0
     @State private var expandedProfiles: Set<UUID> = []
@@ -55,12 +58,7 @@ struct ContentView: View {
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
-        .alert("Подключение пока недоступно", isPresented: $showingConnectionNotice) {
-            Button("Понятно", role: .cancel) {}
-        } message: {
-            Text("Интерфейс готов, но системное VPN-подключение через Network Extension ещё не завершено. Кнопка не будет имитировать подключение.")
-        }
-        .alert("Не удалось добавить сервер", isPresented: Binding(
+        .alert("Ошибка", isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
         )) {
@@ -139,12 +137,12 @@ struct ContentView: View {
     private var connectionControl: some View {
         VStack(spacing: 10) {
             Button {
-                showingConnectionNotice = true
+                Task { await toggleVPNConnection() }
             } label: {
                 ZStack {
                     Circle().fill(.black.opacity(0.72))
-                    Circle().stroke(.white.opacity(0.9), lineWidth: 6)
-                    Image(systemName: "power")
+                    Circle().stroke(vpnConnection.status == .connected ? .green : .white.opacity(0.9), lineWidth: 6)
+                    Image(systemName: vpnConnection.status == .connected ? "checkmark" : "power")
                         .font(.system(size: 88, weight: .regular))
                         .foregroundStyle(.white)
                 }
@@ -152,7 +150,7 @@ struct ContentView: View {
                 .shadow(color: .black.opacity(0.25), radius: 22, y: 10)
             }
             .buttonStyle(.plain)
-            Text("ОТКЛ")
+            Text(connectionStatusTitle)
                 .font(.system(size: 22, weight: .medium, design: .rounded))
                 .tracking(4)
                 .foregroundStyle(.white)
@@ -370,6 +368,7 @@ struct ContentView: View {
     private func serverRow(_ profile: ServerProfile) -> some View {
         Button {
             selectedServerID = profile.id
+            selectedServerSource = profile.source
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
@@ -378,12 +377,52 @@ struct ContentView: View {
                 }
                 Spacer()
                 Text(profile.latencyMilliseconds.map { "\($0) ms" } ?? "— ms").font(.caption.monospacedDigit())
-                Image(systemName: selectedServerID == profile.id ? "checkmark.circle.fill" : "circle")
+                Image(systemName: selectedServerSource == profile.source ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 19))
-                    .foregroundStyle(selectedServerID == profile.id ? .green : .white.opacity(0.45))
+                    .foregroundStyle(selectedServerSource == profile.source ? .green : .white.opacity(0.45))
             }
             .foregroundStyle(.white).padding(13).modifier(LiquidGlassRow())
         }.buttonStyle(.plain)
+    }
+
+    private var connectionStatusTitle: String {
+        switch vpnConnection.status {
+        case .connected: return "ПОДКЛЮЧЕНО"
+        case .connecting, .reasserting: return "ПОДКЛЮЧЕНИЕ…"
+        case .disconnecting: return "ОТКЛЮЧЕНИЕ…"
+        default: return "ОТКЛ"
+        }
+    }
+
+    @MainActor
+    private func toggleVPNConnection() async {
+        switch vpnConnection.status {
+        case .connected, .connecting, .reasserting:
+            vpnConnection.disconnect()
+            return
+        default:
+            break
+        }
+
+        guard !selectedServerSource.isEmpty else {
+            errorMessage = "Сначала выбери сервер в списке серверов."
+            return
+        }
+
+        let selected = profiles.first(where: { $0.source == selectedServerSource })
+            ?? importedServers.values.flatMap { $0 }.first(where: { $0.source == selectedServerSource })
+
+        guard let selected else {
+            errorMessage = "Выбранный сервер не найден. Открой подписку и выбери сервер ещё раз."
+            return
+        }
+
+        do {
+            let config = try VPNConfigurationBuilder.makeConfig(for: selected)
+            try await vpnConnection.connect(config: config)
+        } catch {
+            errorMessage = "Не удалось запустить VPN: \(error.localizedDescription)"
+        }
     }
 
     private func toggleExpanded(_ profile: ServerProfile) {
@@ -537,6 +576,11 @@ struct ContentView: View {
     }
 
     private func deleteProfile(_ profile: ServerProfile) {
+        if profile.source == selectedServerSource ||
+            (importedServers[profile.id]?.contains(where: { $0.source == selectedServerSource }) == true) {
+            selectedServerSource = ""
+            selectedServerID = nil
+        }
         profiles.removeAll { $0.id == profile.id }
         importedServers.removeValue(forKey: profile.id)
         expandedProfiles.remove(profile.id)

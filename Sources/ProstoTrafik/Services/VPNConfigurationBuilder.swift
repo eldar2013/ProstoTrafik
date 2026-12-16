@@ -148,7 +148,25 @@ enum VPNConfigurationBuilder {
             return result
 
         case "wireguard", "wg":
-            throw BuildError.unsupportedProtocol("WireGuard (нужен формат с private key и peer public key)")
+            let privateKey = components.user?.removingPercentEncoding ?? components.user ?? ""
+            let publicKey = query["publickey"] ?? query["public_key"] ?? query["peer_public_key"] ?? ""
+            let localAddress = query["address"] ?? query["local_address"] ?? ""
+            guard !privateKey.isEmpty else { throw BuildError.missingCredential("WireGuard private key") }
+            guard !publicKey.isEmpty else { throw BuildError.missingCredential("WireGuard peer public key") }
+            guard !localAddress.isEmpty else { throw BuildError.missingCredential("WireGuard local address") }
+            var result: [String: Any] = [
+                "type": "wireguard", "tag": "proxy", "server": host,
+                "server_port": port, "private_key": privateKey,
+                "peer_public_key": publicKey,
+                "local_address": localAddress.split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }
+            ]
+            if let presharedKey = query["presharedkey"] ?? query["pre_shared_key"], !presharedKey.isEmpty {
+                result["pre_shared_key"] = presharedKey
+            }
+            if let mtu = Int(query["mtu"] ?? ""), mtu >= 576 {
+                result["mtu"] = mtu
+            }
+            return result
 
         default:
             throw BuildError.unsupportedProtocol(profile.protocolType.rawValue)

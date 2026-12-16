@@ -5,6 +5,11 @@ import UIKit
 
 struct ContentView: View {
     @AppStorage("prostotrafik.servers.v1") private var savedProfilesData = Data()
+    @Environment(\.openURL) private var openURL
+    @State private var selectedTab = 0
+    @State private var expandedProfiles: Set<UUID> = []
+    @State private var importedServers: [UUID: [ServerProfile]] = [:]
+    @State private var loadingSubscriptions: Set<UUID> = []
     @State private var profiles: [ServerProfile] = []
     @State private var importText = ""
     @State private var showingImporter = false
@@ -108,28 +113,23 @@ struct ContentView: View {
 
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 22) {
-                    connectionControl
-
-                    ForEach(profiles) { profile in
-                        vpnCard(profile)
+                    if selectedTab == 0 {
+                        connectionControl
+                        ForEach(profiles) { profile in vpnCard(profile) }
+                    } else if selectedTab == 1 {
+                        serversPage
+                    } else {
+                        settingsPage
                     }
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 8)
-                .padding(.bottom, 28)
+                .padding(.bottom, 120)
             }
 
-            HStack(spacing: 0) {
-                bottomItem("house.fill", title: "Главная", selected: true)
-                bottomItem("server.rack", title: "Серверы", selected: false)
-                bottomItem("gearshape", title: "Настройки", selected: false)
-            }
-            .padding(.top, 12)
-            .padding(.bottom, 8)
-            .background(.ultraThinMaterial)
-            .overlay(alignment: .top) {
-                Rectangle().fill(.white.opacity(0.15)).frame(height: 0.5)
-            }
+            bottomBar
+                .padding(.horizontal, 26)
+                .padding(.bottom, 10)
         }
     }
 
@@ -160,8 +160,14 @@ struct ContentView: View {
     private func vpnCard(_ profile: ServerProfile) -> some View {
         VStack(spacing: 14) {
             HStack(spacing: 10) {
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 14, weight: .bold))
+                Button {
+                    toggleExpanded(profile)
+                } label: {
+                    Image(systemName: expandedProfiles.contains(profile.id) ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 14, weight: .bold))
+                        .frame(width: 28, height: 32)
+                }
+                .buttonStyle(.plain)
                 Text(profile.name)
                     .font(.system(size: 21, weight: .semibold))
                     .lineLimit(1)
@@ -198,13 +204,30 @@ struct ContentView: View {
             }
 
             HStack(spacing: 8) {
-                miniTag("СЕРВЕР", icon: "server.rack")
+                if let site = websiteURL(for: profile) {
+                    Button { openURL(site) } label: { miniTag("САЙТ", icon: "safari") }
+                        .buttonStyle(.plain)
+                }
                 miniTag(profile.host ?? "Адрес", icon: "globe")
                 Spacer()
                 Text("СЕРВЕРА")
                     .font(.system(size: 10, weight: .bold))
                     .tracking(1.3)
                     .foregroundStyle(muted)
+            }
+
+            if expandedProfiles.contains(profile.id) {
+                if profile.protocolType == .subscription {
+                    if loadingSubscriptions.contains(profile.id) {
+                        ProgressView("Загрузка серверов…").tint(.white)
+                    } else if let servers = importedServers[profile.id], !servers.isEmpty {
+                        VStack(spacing: 8) { ForEach(servers) { server in serverRow(server) } }
+                    } else {
+                        Text("Список серверов пока пуст.").font(.caption).foregroundStyle(muted)
+                    }
+                } else {
+                    serverRow(profile)
+                }
             }
 
             Button {
@@ -236,7 +259,7 @@ struct ContentView: View {
                 Button(role: .destructive) {
                     deleteProfile(profile)
                 } label: {
-                    Label("Удалить", systemImage: "trash")
+                    Label("Удалить подписку", systemImage: "trash")
                 }
             }
         }
@@ -270,13 +293,114 @@ struct ContentView: View {
         .overlay(Capsule().stroke(.white.opacity(0.22), lineWidth: 0.7))
     }
 
-    private func bottomItem(_ icon: String, title: String, selected: Bool) -> some View {
-        VStack(spacing: 5) {
-            Image(systemName: icon).font(.system(size: 21, weight: selected ? .semibold : .regular))
-            Text(title).font(.system(size: 10, weight: selected ? .semibold : .regular))
+    private var bottomBar: some View {
+        HStack(spacing: 4) {
+            tabButton(0, "Главная", "house.fill")
+            tabButton(1, "Серверы", "server.rack")
+            tabButton(2, "Настройки", "gearshape")
         }
-        .foregroundStyle(.white.opacity(selected ? 1 : 0.55))
-        .frame(maxWidth: .infinity)
+        .padding(6)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().stroke(.white.opacity(0.32), lineWidth: 0.8))
+        .shadow(color: .black.opacity(0.28), radius: 18, y: 8)
+    }
+
+    private func tabButton(_ index: Int, _ title: String, _ icon: String) -> some View {
+        Button { selectedTab = index } label: {
+            VStack(spacing: 4) {
+                Image(systemName: icon).font(.system(size: 19, weight: .semibold))
+                Text(title).font(.system(size: 9, weight: .medium))
+            }
+            .foregroundStyle(.white.opacity(selectedTab == index ? 1 : 0.6))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 9)
+            .background { if selectedTab == index { Capsule().fill(.white.opacity(0.17)) } }
+        }.buttonStyle(.plain)
+    }
+
+    private var serversPage: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Серверы").font(.title2.bold())
+            ForEach(profiles) { profile in
+                Button { selectedProfile = profile } label: {
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(profile.name)
+                            Text(profile.protocolType.rawValue).font(.caption).foregroundStyle(muted)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                    }
+                    .foregroundStyle(.white).padding(14).modifier(LiquidGlassRow())
+                }.buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var settingsPage: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Настройки").font(.title2.bold())
+            Button { showingImporter = true } label: {
+                Label("Добавить VPN", systemImage: "plus.circle")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14).modifier(LiquidGlassRow())
+            }.buttonStyle(.plain)
+            Button(role: .destructive) {
+                profiles.removeAll(); importedServers.removeAll(); expandedProfiles.removeAll()
+            } label: {
+                Label("Удалить все VPN", systemImage: "trash")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14).modifier(LiquidGlassRow())
+            }.buttonStyle(.plain)
+        }
+    }
+
+    private func serverRow(_ profile: ServerProfile) -> some View {
+        Button { selectedProfile = profile } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(profile.name).font(.system(size: 16, weight: .medium))
+                    Text("\(profile.protocolType.rawValue) · \(profile.host ?? "адрес не указан")").font(.caption).foregroundStyle(muted)
+                }
+                Spacer()
+                Text(profile.latencyMilliseconds.map { "\($0) ms" } ?? "— ms").font(.caption.monospacedDigit())
+            }
+            .foregroundStyle(.white).padding(13).modifier(LiquidGlassRow())
+        }.buttonStyle(.plain)
+    }
+
+    private func toggleExpanded(_ profile: ServerProfile) {
+        if expandedProfiles.contains(profile.id) { expandedProfiles.remove(profile.id); return }
+        expandedProfiles.insert(profile.id)
+        guard profile.protocolType == .subscription, importedServers[profile.id] == nil else { return }
+        Task { await loadSubscription(profile) }
+    }
+
+    @MainActor
+    private func loadSubscription(_ profile: ServerProfile) async {
+        guard let url = URL(string: profile.source) else { errorMessage = "Неверная ссылка подписки."; return }
+        loadingSubscriptions.insert(profile.id)
+        defer { loadingSubscriptions.remove(profile.id) }
+        do {
+            let (data, response) = try await URLSession.shared.data(from: url)
+            if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) { throw URLError(.badServerResponse) }
+            let raw = String(data: data, encoding: .utf8) ?? ""
+            let text: String
+            if raw.contains("://") { text = raw }
+            else if let decoded = Data(base64Encoded: raw.trimmingCharacters(in: .whitespacesAndNewlines), options: .ignoreUnknownCharacters),
+                    let decodedText = String(data: decoded, encoding: .utf8) { text = decodedText }
+            else { throw URLError(.cannotDecodeContentData) }
+            let links = text.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            let servers = links.compactMap { try? ShareLinkParser.parse($0) }.filter { $0.protocolType != .subscription }
+            guard !servers.isEmpty else { errorMessage = "В подписке не найдены поддерживаемые серверы."; return }
+            importedServers[profile.id] = servers
+        } catch { errorMessage = "Не удалось загрузить подписку: \(error.localizedDescription)" }
+    }
+
+    private func websiteURL(for profile: ServerProfile) -> URL? {
+        if profile.protocolType == .subscription { return URL(string: profile.source) }
+        guard let host = profile.host else { return nil }
+        return URL(string: "https://\(host)")
     }
 
     private var importSheet: some View {
@@ -331,6 +455,8 @@ struct ContentView: View {
 
     private func deleteProfile(_ profile: ServerProfile) {
         profiles.removeAll { $0.id == profile.id }
+        importedServers.removeValue(forKey: profile.id)
+        expandedProfiles.remove(profile.id)
     }
 
     private func loadProfiles() {

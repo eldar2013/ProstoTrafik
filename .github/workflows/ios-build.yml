@@ -1,8 +1,11 @@
 name: iOS build
 
+# Do not cancel an in-progress build when several commits arrive close together.
+# Previously, the rapid INCY integration commits cancelled one another before
+# a reliable build result and diagnostics could be collected.
 concurrency:
   group: ios-build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 on:
   push:
@@ -30,8 +33,10 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build iOS Simulator targets
+      - name: Build iOS app
         run: |
+          mkdir -p build
+          set -o pipefail
           xcodebuild \
             -project ProstoTrafik.xcodeproj \
             -scheme ProstoTrafik \
@@ -39,7 +44,7 @@ jobs:
             -configuration Release \
             -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            build 2>&1 | tee build/xcodebuild.log
 
       - name: Package unsigned IPA
         run: |
@@ -56,12 +61,12 @@ jobs:
           path: ProstoTrafik-unsigned.ipa
           if-no-files-found: error
 
-      - name: Upload Xcode build products
+      - name: Upload build diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: prostotrafik-build-logs
+          name: prostotrafik-build-diagnostics
           path: |
-            ~/Library/Logs/DiagnosticReports
-            build
+            build/xcodebuild.log
+            build/DerivedData/Logs
           if-no-files-found: ignore

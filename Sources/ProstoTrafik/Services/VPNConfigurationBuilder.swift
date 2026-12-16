@@ -148,7 +148,7 @@ enum VPNConfigurationBuilder {
             return result
 
         case "wireguard", "wg":
-            let privateKey = components.user?.removingPercentEncoding ?? components.user ?? ""
+            let privateKey = components.user?.removingPercentEncoding ?? components.user ?? query["privatekey"] ?? query["private_key"] ?? ""
             let publicKey = query["publickey"] ?? query["public_key"] ?? query["peer_public_key"] ?? ""
             let localAddress = query["address"] ?? query["local_address"] ?? ""
             guard !privateKey.isEmpty else { throw BuildError.missingCredential("WireGuard private key") }

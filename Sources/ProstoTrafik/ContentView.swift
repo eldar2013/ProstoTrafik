@@ -11,40 +11,27 @@ struct ContentView: View {
     @State private var selectedProfile: ServerProfile?
     @State private var errorMessage: String?
     @State private var showingConnectionNotice = false
-    @State private var selectedTab = 0
 
-    private let background = Color(red: 0.27, green: 0.27, blue: 0.27)
-    private let panel = Color(red: 0.22, green: 0.22, blue: 0.22)
+    private let ink = Color(red: 0.12, green: 0.13, blue: 0.16)
     private let muted = Color.white.opacity(0.62)
 
     var body: some View {
         ZStack {
-            background.ignoresSafeArea()
+            LinearGradient(
+                colors: [
+                    Color(red: 0.27, green: 0.29, blue: 0.34),
+                    Color(red: 0.12, green: 0.13, blue: 0.17),
+                    Color(red: 0.19, green: 0.20, blue: 0.24)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 22) {
-                        header
-
-                        if selectedTab == 2 {
-                            settingsContent
-                        } else {
-                            connectionControl
-                            subscriptionCard
-
-                            if selectedTab == 1 {
-                                serverSection
-                            } else {
-                                serverSection
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 12)
-                    .padding(.bottom, 22)
-                }
-
-                bottomBar
+            if profiles.isEmpty {
+                emptyState
+            } else {
+                populatedState
             }
         }
         .preferredColorScheme(.dark)
@@ -53,15 +40,17 @@ struct ContentView: View {
         .sheet(isPresented: $showingImporter) {
             importSheet
                 .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
         }
         .sheet(item: $selectedProfile) { profile in
             ServerDetailView(profile: profile)
                 .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
         }
         .alert("Подключение пока недоступно", isPresented: $showingConnectionNotice) {
             Button("Понятно", role: .cancel) {}
         } message: {
-            Text("Экран управления готов, но системное VPN-подключение через Network Extension ещё не подключено. Кнопка не будет показывать фиктивное подключение.")
+            Text("Интерфейс готов, но системное VPN-подключение через Network Extension ещё не завершено. Кнопка не будет имитировать подключение.")
         }
         .alert("Не удалось добавить сервер", isPresented: Binding(
             get: { errorMessage != nil },
@@ -73,250 +62,221 @@ struct ContentView: View {
         }
     }
 
-    private var header: some View {
-        HStack {
-            Text("ProstoTrafik")
-                .font(.system(size: 30, weight: .medium, design: .rounded))
-                .tracking(1.2)
-                .foregroundStyle(.white)
+    // До добавления профиля экран намеренно пустой: только действие добавления.
+    private var emptyState: some View {
+        VStack {
             Spacer()
             Button {
-                selectedTab = 2
+                showingImporter = true
             } label: {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 22, weight: .medium))
+                Image(systemName: "plus")
+                    .font(.system(size: 38, weight: .light))
                     .foregroundStyle(.white)
-                    .frame(width: 42, height: 42)
-                    .background(.white.opacity(0.09), in: Circle())
+                    .frame(width: 92, height: 92)
+                    .modifier(LiquidGlassCircle())
+                    .contentShape(Circle())
             }
-            .accessibilityLabel("Настройки")
+            .buttonStyle(.plain)
+            .accessibilityLabel("Добавить VPN-сервер")
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var populatedState: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("ProstoTrafik")
+                    .font(.system(size: 28, weight: .medium, design: .rounded))
+                    .tracking(0.8)
+                Spacer()
+                Button {
+                    showingImporter = true
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 18, weight: .semibold))
+                        .frame(width: 44, height: 44)
+                        .modifier(LiquidGlassCircle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Добавить VPN")
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 20)
+            .padding(.top, 10)
+            .padding(.bottom, 14)
+
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 22) {
+                    connectionControl
+
+                    ForEach(profiles) { profile in
+                        vpnCard(profile)
+                    }
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 8)
+                .padding(.bottom, 28)
+            }
+
+            HStack(spacing: 0) {
+                bottomItem("house.fill", title: "Главная", selected: true)
+                bottomItem("server.rack", title: "Серверы", selected: false)
+                bottomItem("gearshape", title: "Настройки", selected: false)
+            }
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+            .background(.ultraThinMaterial)
+            .overlay(alignment: .top) {
+                Rectangle().fill(.white.opacity(0.15)).frame(height: 0.5)
+            }
         }
     }
 
     private var connectionControl: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             Button {
                 showingConnectionNotice = true
             } label: {
                 ZStack {
-                    Circle()
-                        .fill(Color.black)
-                    Circle()
-                        .stroke(Color.white, lineWidth: 7)
+                    Circle().fill(.black.opacity(0.72))
+                    Circle().stroke(.white.opacity(0.9), lineWidth: 6)
                     Image(systemName: "power")
-                        .font(.system(size: 112, weight: .regular))
+                        .font(.system(size: 88, weight: .regular))
                         .foregroundStyle(.white)
                 }
-                .frame(width: 236, height: 236)
-                .shadow(color: .black.opacity(0.24), radius: 12, y: 7)
-                .frame(maxWidth: .infinity)
-                .contentShape(Circle())
+                .frame(width: 204, height: 204)
+                .shadow(color: .black.opacity(0.25), radius: 22, y: 10)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Состояние VPN: отключено")
-
             Text("ОТКЛ")
-                .font(.system(size: 30, weight: .medium, design: .rounded))
-                .tracking(5)
+                .font(.system(size: 22, weight: .medium, design: .rounded))
+                .tracking(4)
                 .foregroundStyle(.white)
         }
-        .padding(.top, 4)
+        .padding(.bottom, 2)
     }
 
-    private var subscriptionCard: some View {
-        VStack(spacing: 13) {
+    private func vpnCard(_ profile: ServerProfile) -> some View {
+        VStack(spacing: 14) {
             HStack(spacing: 10) {
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 16, weight: .bold))
-                Text("MyVPN")
-                    .font(.system(size: 23, weight: .semibold))
-                Spacer()
-                HStack(spacing: 8) {
-                    smallIcon("arrow.triangle.2.circlepath")
-                    smallIcon("wifi")
-                    smallIcon("ellipsis")
+                    .font(.system(size: 14, weight: .bold))
+                Text(profile.name)
+                    .font(.system(size: 21, weight: .semibold))
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Button {
+                    selectedProfile = profile
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 17, weight: .bold))
+                        .frame(width: 34, height: 34)
+                        .modifier(LiquidGlassCircle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Действия с \(profile.name)")
             }
 
             HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("ТРАФИК")
-                        .font(.system(size: 10, weight: .bold))
-                        .tracking(1.2)
-                        .foregroundStyle(muted)
-                    Text("— / —")
-                        .font(.system(size: 17, weight: .medium, design: .rounded))
-                }
+                metric(title: "ТРАФИК", value: "— / —")
                 Spacer()
-                Rectangle()
-                    .fill(.white.opacity(0.25))
-                    .frame(width: 1, height: 34)
+                Rectangle().fill(.white.opacity(0.22)).frame(width: 1, height: 34)
                 Spacer()
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("СРОК")
-                        .font(.system(size: 10, weight: .bold))
-                        .tracking(1.2)
-                        .foregroundStyle(muted)
-                    Text("— дней")
-                        .font(.system(size: 17, weight: .medium, design: .rounded))
-                }
+                metric(title: "ПРОТОКОЛ", value: profile.protocolType.rawValue)
                 Spacer()
                 Button {
-                    showingImporter = true
+                    selectedProfile = profile
                 } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(background)
+                    Image(systemName: "info")
+                        .font(.system(size: 16, weight: .semibold))
                         .frame(width: 38, height: 38)
-                        .background(.white, in: Circle())
+                        .modifier(LiquidGlassCircle())
                 }
-                .accessibilityLabel("Добавить подписку")
+                .buttonStyle(.plain)
+                .accessibilityLabel("Информация о сервере")
             }
 
-            HStack(spacing: 10) {
-                tagButton("САЙТ", icon: "safari")
-                tagButton("ПОДДЕРЖКА", icon: "bubble.left")
+            HStack(spacing: 8) {
+                miniTag("СЕРВЕР", icon: "server.rack")
+                miniTag(profile.host ?? "Адрес", icon: "globe")
                 Spacer()
                 Text("СЕРВЕРА")
-                    .font(.system(size: 12, weight: .bold))
-                    .tracking(1.4)
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(1.3)
                     .foregroundStyle(muted)
+            }
+
+            Button {
+                selectedProfile = profile
+            } label: {
+                HStack(spacing: 10) {
+                    Text(profile.name)
+                        .font(.system(size: 16, weight: .medium))
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    Image(systemName: "wifi")
+                        .font(.system(size: 17, weight: .medium))
+                    Text(profile.latencyMilliseconds.map { "\($0) ms" } ?? "— ms")
+                        .font(.system(size: 14, weight: .medium, design: .rounded))
+                        .monospacedDigit()
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 17)
+                .modifier(LiquidGlassRow())
+            }
+            .buttonStyle(.plain)
+            .contextMenu {
+                Button {
+                    selectedProfile = profile
+                } label: {
+                    Label("Подробности", systemImage: "info.circle")
+                }
+                Button(role: .destructive) {
+                    deleteProfile(profile)
+                } label: {
+                    Label("Удалить", systemImage: "trash")
+                }
             }
         }
         .padding(16)
-        .background(panel, in: RoundedRectangle(cornerRadius: 22))
-        .overlay {
-            RoundedRectangle(cornerRadius: 22)
-                .stroke(.white.opacity(0.42), lineWidth: 1)
-        }
+        .modifier(LiquidGlassCard())
     }
 
-    private var serverSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Серверы")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(.white)
-                Spacer()
-                Text("\(profiles.count) шт.")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(muted)
-                Button {
-                    showingImporter = true
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(background)
-                        .frame(width: 30, height: 30)
-                        .background(.white, in: Circle())
-                }
-                .accessibilityLabel("Добавить сервер")
-            }
-
-            if profiles.isEmpty {
-                Button {
-                    showingImporter = true
-                } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "plus.circle")
-                            .font(.system(size: 26))
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Добавить первый сервер")
-                                .font(.system(size: 16, weight: .semibold))
-                            Text("Вставь VLESS, VMess, Trojan и другие ссылки")
-                                .font(.system(size: 12))
-                                .foregroundStyle(muted)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.caption.bold())
-                    }
-                    .foregroundStyle(.white)
-                    .padding(16)
-                    .background(panel, in: RoundedRectangle(cornerRadius: 18))
-                }
-                .buttonStyle(.plain)
-            } else {
-                VStack(spacing: 10) {
-                    ForEach(profiles) { profile in
-                        Button {
-                            selectedProfile = profile
-                        } label: {
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text(profile.name)
-                                        .font(.system(size: 18, weight: .medium))
-                                        .lineLimit(1)
-                                    Text("\(profile.protocolType.rawValue)  ·  \(profile.host ?? "адрес не указан")")
-                                        .font(.system(size: 11, weight: .medium))
-                                        .foregroundStyle(muted)
-                                        .lineLimit(1)
-                                }
-                                Spacer(minLength: 4)
-                                Image(systemName: "wifi")
-                                    .font(.system(size: 18, weight: .medium))
-                                Text(profile.latencyMilliseconds.map { "\($0) ms" } ?? "— ms")
-                                    .font(.system(size: 14, weight: .medium, design: .rounded))
-                                    .monospacedDigit()
-                            }
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 19)
-                            .background(panel, in: RoundedRectangle(cornerRadius: 19))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 19)
-                                    .stroke(.white.opacity(0.55), lineWidth: 1)
-                            }
-                            .contentShape(RoundedRectangle(cornerRadius: 19))
-                        }
-                        .buttonStyle(.plain)
-                        .contextMenu {
-                            Button(role: .destructive) {
-                                deleteProfile(profile)
-                            } label: {
-                                Label("Удалить", systemImage: "trash")
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private var settingsContent: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Настройки")
-                .font(.system(size: 26, weight: .semibold))
-            settingsRow("Импорт из буфера обмена", icon: "doc.on.clipboard") {
-                importFromClipboard()
-                showingImporter = true
-            }
-            settingsRow("Добавить сервер или подписку", icon: "plus.circle") {
-                showingImporter = true
-            }
-            settingsRow("О приложении", icon: "info.circle") {}
-            Text("ProstoTrafik · версия разработки")
-                .font(.caption)
+    private func metric(title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title)
+                .font(.system(size: 9, weight: .bold))
+                .tracking(1.1)
                 .foregroundStyle(muted)
-                .padding(.top, 8)
+            Text(value)
+                .font(.system(size: 15, weight: .medium, design: .rounded))
+                .lineLimit(1)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .background(panel, in: RoundedRectangle(cornerRadius: 22))
     }
 
-    private var bottomBar: some View {
-        HStack(spacing: 0) {
-            tabButton(index: 0, title: "Главная", icon: "house")
-            tabButton(index: 1, title: "Серверы", icon: "server.rack")
-            tabButton(index: 2, title: "Настройки", icon: "gearshape")
+    private func miniTag(_ title: String, icon: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon)
+            Text(title)
+                .lineLimit(1)
         }
-        .padding(.top, 10)
-        .padding(.bottom, 8)
-        .background(background.opacity(0.98))
-        .overlay(alignment: .top) {
-            Rectangle().fill(.white.opacity(0.35)).frame(height: 1)
+        .font(.system(size: 9, weight: .semibold))
+        .foregroundStyle(.white.opacity(0.9))
+        .padding(.horizontal, 9)
+        .padding(.vertical, 7)
+        .background(.white.opacity(0.08), in: Capsule())
+        .overlay(Capsule().stroke(.white.opacity(0.22), lineWidth: 0.7))
+    }
+
+    private func bottomItem(_ icon: String, title: String, selected: Bool) -> some View {
+        VStack(spacing: 5) {
+            Image(systemName: icon).font(.system(size: 21, weight: selected ? .semibold : .regular))
+            Text(title).font(.system(size: 10, weight: selected ? .semibold : .regular))
         }
+        .foregroundStyle(.white.opacity(selected ? 1 : 0.55))
+        .frame(maxWidth: .infinity)
     }
 
     private var importSheet: some View {
@@ -328,24 +288,24 @@ struct ContentView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     Button {
-                        importFromClipboard()
+                        #if canImport(UIKit)
+                        importText = UIPasteboard.general.string ?? importText
+                        #endif
                     } label: {
                         Label("Вставить из буфера обмена", systemImage: "doc.on.clipboard")
                     }
-                    Button {
-                        addProfile()
-                    } label: {
-                        Label("Сохранить сервер", systemImage: "plus.circle.fill")
+                    Button(action: addProfile) {
+                        Label("Добавить VPN", systemImage: "plus.circle.fill")
                     }
                     .disabled(importText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 Section {
-                    Text("Поддерживаются одиночные ссылки VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC и WireGuard, а также HTTP(S)-ссылки подписок. Загрузка серверов из подписки пока не реализована.")
+                    Text("Поддерживаются ссылки VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC и WireGuard. HTTP(S)-подписки пока сохраняются как ссылка, без загрузки серверов.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("Добавить сервер")
+            .navigationTitle("Добавить VPN")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Готово") { showingImporter = false }
@@ -354,72 +314,11 @@ struct ContentView: View {
         }
     }
 
-    private func smallIcon(_ name: String) -> some View {
-        Image(systemName: name)
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: 30, height: 30)
-            .background(.white.opacity(0.13), in: Circle())
-    }
-
-    private func tagButton(_ title: String, icon: String) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: icon)
-            Text(title)
-        }
-        .font(.system(size: 9, weight: .bold))
-        .tracking(0.5)
-        .foregroundStyle(.white)
-        .padding(.horizontal, 9)
-        .padding(.vertical, 7)
-        .overlay(Capsule().stroke(.white.opacity(0.55), lineWidth: 1))
-    }
-
-    private func tabButton(index: Int, title: String, icon: String) -> some View {
-        Button {
-            selectedTab = index
-        } label: {
-            VStack(spacing: 5) {
-                Image(systemName: icon)
-                    .font(.system(size: 22, weight: selectedTab == index ? .semibold : .regular))
-                Text(title)
-                    .font(.system(size: 10, weight: selectedTab == index ? .semibold : .regular))
-            }
-            .foregroundStyle(selectedTab == index ? .white : .white.opacity(0.55))
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func settingsRow(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                Image(systemName: icon).frame(width: 24)
-                Text(title)
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption.bold())
-                    .foregroundStyle(muted)
-            }
-            .foregroundStyle(.white)
-            .padding(14)
-            .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func importFromClipboard() {
-        #if canImport(UIKit)
-        importText = UIPasteboard.general.string ?? importText
-        #endif
-    }
-
     private func addProfile() {
         do {
             let profile = try ShareLinkParser.parse(importText)
             guard !profiles.contains(where: { $0.source == profile.source }) else {
-                errorMessage = "Такая ссылка уже есть в списке."
+                errorMessage = "Такая ссылка уже добавлена."
                 return
             }
             profiles.append(profile)
@@ -436,15 +335,51 @@ struct ContentView: View {
 
     private func loadProfiles() {
         guard !savedProfilesData.isEmpty,
-              let decoded = try? JSONDecoder().decode([ServerProfile].self, from: savedProfilesData) else {
-            return
-        }
+              let decoded = try? JSONDecoder().decode([ServerProfile].self, from: savedProfilesData) else { return }
         profiles = decoded
     }
 
     private func saveProfiles() {
-        guard let encoded = try? JSONEncoder().encode(profiles) else { return }
-        savedProfilesData = encoded
+        guard let data = try? JSONEncoder().encode(profiles) else { return }
+        savedProfilesData = data
+    }
+}
+
+// iOS 26 uses native Liquid Glass; older iOS versions get a material fallback.
+private struct LiquidGlassCard: ViewModifier {
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular, in: shape)
+        } else {
+            content.background(.ultraThinMaterial, in: shape)
+                .overlay(shape.stroke(.white.opacity(0.22), lineWidth: 0.8))
+                .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
+        }
+    }
+}
+
+private struct LiquidGlassRow: ViewModifier {
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular, in: shape)
+        } else {
+            content.background(.white.opacity(0.07), in: shape)
+                .overlay(shape.stroke(.white.opacity(0.28), lineWidth: 0.8))
+        }
+    }
+}
+
+private struct LiquidGlassCircle: ViewModifier {
+    func body(content: Content) -> some View {
+        let shape = Circle()
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular, in: shape)
+        } else {
+            content.background(.ultraThinMaterial, in: shape)
+                .overlay(shape.stroke(.white.opacity(0.3), lineWidth: 0.8))
+        }
     }
 }
 
@@ -458,17 +393,9 @@ private struct ServerDetailView: View {
                 Section("Информация") {
                     LabeledContent("Название", value: profile.name)
                     LabeledContent("Протокол", value: profile.protocolType.rawValue)
-                    if let host = profile.host {
-                        LabeledContent("Сервер", value: host)
-                    }
-                    if let port = profile.port {
-                        LabeledContent("Порт", value: String(port))
-                    }
-                    if let latency = profile.latencyMilliseconds {
-                        LabeledContent("Задержка", value: "\(latency) мс")
-                    } else {
-                        LabeledContent("Задержка", value: "Не проверена")
-                    }
+                    if let host = profile.host { LabeledContent("Сервер", value: host) }
+                    if let port = profile.port { LabeledContent("Порт", value: String(port)) }
+                    LabeledContent("Задержка", value: profile.latencyMilliseconds.map { "\($0) мс" } ?? "Не проверена")
                 }
                 Section("Исходная ссылка") {
                     Text(profile.source)
@@ -483,7 +410,7 @@ private struct ServerDetailView: View {
                     #endif
                 }
             }
-            .navigationTitle("Сервер")
+            .navigationTitle(profile.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

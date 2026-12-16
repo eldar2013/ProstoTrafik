@@ -51,7 +51,7 @@ enum ShareLinkParser {
             throw ParseError.unsupportedScheme
         }
 
-        guard let host = components?.host, !host.isEmpty else {
+        guard let host = components?.host, isUsableServerHost(host) else {
             throw ParseError.invalidAddress
         }
 
@@ -69,6 +69,13 @@ enum ShareLinkParser {
         )
     }
 
+    private static func isUsableServerHost(_ host: String) -> Bool {
+        let normalized = host.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !normalized.isEmpty else { return false }
+        let invalidHosts: Set<String> = ["0.0.0.0", "::", "::0", "0:0:0:0:0:0:0:0"]
+        return !invalidHosts.contains(normalized)
+    }
+
     private static func parseVMess(_ value: String) throws -> ServerProfile {
         let encoded = String(value.dropFirst("vmess://".count))
             .components(separatedBy: "#").first?
@@ -80,7 +87,7 @@ enum ShareLinkParser {
 
         guard let data = Data(base64Encoded: padded),
               let payload = try? JSONDecoder().decode(VMessPayload.self, from: data),
-              !payload.add.isEmpty else {
+              isUsableServerHost(payload.add) else {
             throw ParseError.invalidVMess
         }
 

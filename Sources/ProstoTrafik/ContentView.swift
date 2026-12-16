@@ -503,8 +503,8 @@ private struct LiquidGlassRow: ViewModifier {
         }
         #else
         content.background(.ultraThinMaterial, in: shape)
-            .overlay(shape.stroke(.white.opacity(0.28), lineWidth: 0.8)
-        #endif)
+            .overlay(shape.stroke(.white.opacity(0.28), lineWidth: 0.8))
+        #endif
     }
 }
 
@@ -520,8 +520,8 @@ private struct LiquidGlassCircle: ViewModifier {
         }
         #else
         content.background(.ultraThinMaterial, in: shape)
-            .overlay(shape.stroke(.white.opacity(0.3), lineWidth: 0.8)
-        #endif)
+            .overlay(shape.stroke(.white.opacity(0.3), lineWidth: 0.8))
+        #endif
     }
 }
 

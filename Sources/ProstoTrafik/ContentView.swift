@@ -303,27 +303,16 @@ struct ContentView: View {
     }
 
     private var bottomBar: some View {
-        HStack(spacing: 4) {
-            tabButton(0, "Главная", "house.fill")
-            tabButton(1, "Серверы", "server.rack")
-            tabButton(2, "Настройки", "gearshape")
-        }
-        .padding(6)
-        .modifier(LiquidGlassCapsule())
-        .shadow(color: .black.opacity(0.28), radius: 18, y: 8)
-    }
-
-    private func tabButton(_ index: Int, _ title: String, _ icon: String) -> some View {
-        Button { selectedTab = index } label: {
-            VStack(spacing: 4) {
-                Image(systemName: icon).font(.system(size: 19, weight: .semibold))
-                Text(title).font(.system(size: 9, weight: .medium))
-            }
-            .foregroundStyle(.white.opacity(selectedTab == index ? 1 : 0.6))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 9)
-            .background { if selectedTab == index { Capsule().fill(.white.opacity(0.17)) } }
-        }.buttonStyle(.plain)
+        GlassTabBar(
+            selection: $selectedTab,
+            items: [
+                .init(id: 0, title: "Главная", icon: "house.fill"),
+                .init(id: 1, title: "Серверы", icon: "server.rack"),
+                .init(id: 2, title: "Настройки", icon: "gearshape.fill")
+            ]
+        )
+        .padding(.horizontal, 26)
+        .padding(.bottom, 8)
     }
 
     private var serversPage: some View {
@@ -476,24 +465,6 @@ struct ContentView: View {
     private func saveProfiles() {
         guard let data = try? JSONEncoder().encode(profiles) else { return }
         savedProfilesData = data
-    }
-}
-
-// iOS 26 uses native Liquid Glass; older iOS versions get a material fallback.
-private struct LiquidGlassCapsule: ViewModifier {
-    func body(content: Content) -> some View {
-        let shape = Capsule()
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: shape)
-        } else {
-            content.background(.ultraThinMaterial, in: shape)
-                .overlay(shape.stroke(.white.opacity(0.32), lineWidth: 0.8))
-        }
-        #else
-        content.background(.ultraThinMaterial, in: shape)
-            .overlay(shape.stroke(.white.opacity(0.32), lineWidth: 0.8))
-        #endif
     }
 }
 

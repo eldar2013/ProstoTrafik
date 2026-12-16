@@ -19,7 +19,6 @@ struct ContentView: View {
     @State private var selectedServerID: UUID?
     @State private var pingingProfiles: Set<UUID> = []
     @State private var errorMessage: String?
-    @State private var shareItem: ShareItem?
 
     private let ink = Color(red: 0.12, green: 0.13, blue: 0.16)
     private let muted = Color.white.opacity(0.62)
@@ -50,10 +49,6 @@ struct ContentView: View {
             importSheet
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
-        }
-        .sheet(item: $shareItem) { item in
-            ShareSheet(activityItems: [item.value])
-                .presentationDetents([.medium, .large])
         }
         .sheet(item: $selectedProfile) { profile in
             ServerDetailView(profile: profile)
@@ -139,23 +134,42 @@ struct ContentView: View {
     private var connectionControl: some View {
         VStack(spacing: 10) {
             Button {
-                shareSelectedServer()
+                importSelectedServerIntoINCY()
             } label: {
                 ZStack {
                     Circle().fill(.black.opacity(0.72))
                     Circle().stroke(.white.opacity(0.9), lineWidth: 6)
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 88, weight: .regular))
+                    Image(systemName: "arrow.up.forward.app")
+                        .font(.system(size: 72, weight: .regular))
                         .foregroundStyle(.white)
                 }
                 .frame(width: 204, height: 204)
                 .shadow(color: .black.opacity(0.25), radius: 22, y: 10)
             }
             .buttonStyle(.plain)
+            .disabled(selectedServerSource.isEmpty)
             Text(connectionStatusTitle)
                 .font(.system(size: 22, weight: .medium, design: .rounded))
                 .tracking(4)
                 .foregroundStyle(.white)
+
+            Button {
+                connectThroughINCY()
+            } label: {
+                Label("Подключить через INCY", systemImage: "power")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+                    .modifier(LiquidGlassRow())
+            }
+            .buttonStyle(.plain)
+            .disabled(selectedServerSource.isEmpty)
+            Text("Сначала передай сервер в INCY и подтверди импорт. Затем выбери его в INCY и нажми подключение.")
+                .font(.system(size: 11))
+                .multilineTextAlignment(.center)
+                .foregroundStyle(muted)
+                .frame(maxWidth: 300)
         }
         .padding(.bottom, 2)
     }
@@ -357,6 +371,25 @@ struct ContentView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(14).modifier(LiquidGlassRow())
             }.buttonStyle(.plain)
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("VPN-ПОДКЛЮЧЕНИЕ")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(1.2)
+                    .foregroundStyle(muted)
+                Text("VPN-туннель и подключение выполняет стороннее приложение INCY. ProstoTrafik передаёт ему выбранный сервер через официально документированные ссылки интеграции.")
+                    .font(.footnote)
+                    .foregroundStyle(.white.opacity(0.82))
+                Link(destination: URL(string: "https://docs.incy.cc/deep-links/")!) {
+                    Label("INCY — автор интеграции и документация", systemImage: "arrow.up.right.square")
+                        .font(.footnote.weight(.semibold))
+                }
+                .tint(.white)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .modifier(LiquidGlassRow())
+
             Button(role: .destructive) {
                 profiles.removeAll(); importedServers.removeAll(); expandedProfiles.removeAll()
             } label: {
@@ -388,15 +421,39 @@ struct ContentView: View {
     }
 
     private var connectionStatusTitle: String {
-        selectedServerSource.isEmpty ? "ВЫБЕРИ СЕРВЕР" : "ПЕРЕДАТЬ В VPN-КЛИЕНТ"
+        selectedServerSource.isEmpty ? "ВЫБЕРИ СЕРВЕР" : "ПЕРЕДАТЬ В INCY"
     }
 
-    private func shareSelectedServer() {
+    private func importSelectedServerIntoINCY() {
         guard !selectedServerSource.isEmpty else {
             errorMessage = "Сначала выбери сервер в списке серверов."
             return
         }
-        shareItem = ShareItem(value: selectedServerSource)
+        guard let url = INCYIntegration.importURL(for: selectedServerSource) else {
+            errorMessage = "Не удалось сформировать ссылку для INCY."
+            return
+        }
+        openURL(url) { accepted in
+            if !accepted {
+                errorMessage = "Не удалось открыть INCY. Установи INCY и повтори попытку."
+            }
+        }
+    }
+
+    private func connectThroughINCY() {
+        guard !selectedServerSource.isEmpty else {
+            errorMessage = "Сначала выбери сервер в списке серверов."
+            return
+        }
+        guard let url = INCYIntegration.connectURL else {
+            errorMessage = "Не удалось сформировать команду подключения INCY."
+            return
+        }
+        openURL(url) { accepted in
+            if !accepted {
+                errorMessage = "Не удалось открыть INCY. Установи INCY и повтори попытку."
+            }
+        }
     }
 
     private func toggleExpanded(_ profile: ServerProfile) {

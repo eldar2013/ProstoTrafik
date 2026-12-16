@@ -24,37 +24,8 @@ jobs:
           xcodebuild -version
           xcode-select -p
 
-      - name: Checkout sing-box
-        uses: actions/checkout@v4
-        with:
-          repository: SagerNet/sing-box
-          ref: v1.13.14
-          path: sing-box
-          submodules: recursive
-
-      - name: Setup Go
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: sing-box/go.mod
-          cache: true
-          cache-dependency-path: sing-box/go.sum
-
-      - name: Build iOS Libbox
-        working-directory: sing-box
-        run: |
-          go install -v github.com/sagernet/gomobile/cmd/gomobile@v0.1.13
-          go install -v github.com/sagernet/gomobile/cmd/gobind@v0.1.13
-          gomobile init
-          go run ./cmd/internal/build_libbox -target apple -platform ios
-          test -d Libbox.xcframework
-
       - name: Install XcodeGen
         run: brew install xcodegen
-
-      - name: Place Libbox framework
-        run: |
-          mkdir -p Frameworks
-          cp -R sing-box/Libbox.xcframework Frameworks/Libbox.xcframework
 
       - name: Generate Xcode project
         run: xcodegen generate

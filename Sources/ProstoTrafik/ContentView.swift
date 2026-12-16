@@ -349,37 +349,25 @@ struct ContentView: View {
 private struct LiquidGlassCard: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: shape)
-        } else {
-            content.background(.ultraThinMaterial, in: shape)
-                .overlay(shape.stroke(.white.opacity(0.22), lineWidth: 0.8))
-                .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
-        }
+        content.background(.ultraThinMaterial, in: shape)
+            .overlay(shape.stroke(.white.opacity(0.22), lineWidth: 0.8))
+            .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
     }
 }
 
 private struct LiquidGlassRow: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: shape)
-        } else {
-            content.background(.white.opacity(0.07), in: shape)
-                .overlay(shape.stroke(.white.opacity(0.28), lineWidth: 0.8))
-        }
+        content.background(.ultraThinMaterial, in: shape)
+            .overlay(shape.stroke(.white.opacity(0.28), lineWidth: 0.8))
     }
 }
 
 private struct LiquidGlassCircle: ViewModifier {
     func body(content: Content) -> some View {
         let shape = Circle()
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: shape)
-        } else {
-            content.background(.ultraThinMaterial, in: shape)
-                .overlay(shape.stroke(.white.opacity(0.3), lineWidth: 0.8))
-        }
+        content.background(.ultraThinMaterial, in: shape)
+            .overlay(shape.stroke(.white.opacity(0.3), lineWidth: 0.8))
     }
 }
 

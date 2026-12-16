@@ -5,7 +5,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private var core: TunnelCore?
 
     override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
-        guard let config = options?["configContent"] as? String,
+        let savedConfiguration = (protocolConfiguration as? NETunnelProviderProtocol)?
+            .providerConfiguration?["configContent"] as? String
+        let config = options?["configContent"] as? String ?? savedConfiguration
+        guard let config,
               !config.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             completionHandler(TunnelProviderError.missingSingBoxConfig)
             return

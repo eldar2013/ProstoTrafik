@@ -1,47 +1,36 @@
 # ProstoTrafik
 
-An iPhone VPN client project built around the official sing-box core (Libbox).
+An iPhone app for managing VPN subscriptions and handing selected server links to an installed VPN client.
 
-## Planned protocols
+## Supported link formats
 
 - VLESS, VMess, Trojan, Shadowsocks
 - Hysteria2, TUIC, WireGuard
+- HTTP(S) subscription URLs
 
-## Current implementation status
+## Current features
 
-- SwiftUI application shell and initial share-link parser
-- XcodeGen project definition
-- Packet Tunnel Network Extension target
-- Libbox tunnel runtime and iOS platform adapter
-- GitHub Actions workflow that builds Libbox from SagerNet/sing-box and packages an **unsigned** device IPA
+- Import individual server links and HTTP(S) subscriptions
+- Parse supported server links and show imported servers
+- Select a server
+- Measure TCP connection latency to server endpoints
+- Share the selected server link through the iOS share sheet so a compatible installed VPN client can import it
+- Manage and delete subscriptions
 
-**This is still an integration-in-progress, not a verified working VPN release.** The app's current import model and UI are not yet fully connected to a complete sing-box JSON configuration generator or VPN manager. The simulator cannot run Packet Tunnel VPNs; a real-device test is required.
+## External VPN client mode
+
+ProstoTrafik does **not** create a VPN tunnel or route device traffic itself. When you tap the large share button, iOS opens the standard share sheet with the selected server link. Choose an installed VPN app that supports importing that link format.
+
+Whether an app appears in the share sheet, and whether it accepts a given link, depends on that app's iOS share/import support. ProstoTrafik cannot force another app to import or connect. If the target app does not appear, copy the link from the server details and paste it into that app manually.
+
+This mode does not require ProstoTrafik to have the Network Extension entitlement. The external VPN app still needs its own valid iOS VPN capability and configuration.
 
 ## Build in GitHub Actions
 
-Push to `main` or run the iOS build workflow manually. The workflow:
-1. Checks out the pinned sing-box source version.
-2. Builds `Libbox.xcframework` on a macOS runner.
-3. Generates the Xcode project using XcodeGen.
-4. Builds for iPhoneOS without signing.
-5. Uploads `ProstoTrafik-unsigned.ipa` as a workflow artifact.
+Push to `main` or run the iOS build workflow manually. The workflow generates the Xcode project, builds the app without signing, packages an unsigned IPA, and uploads it as the `ProstoTrafik-unsigned-IPA` artifact.
 
-Open the latest run at [GitHub Actions](https://github.com/eldar2013/ProstoTrafik/actions).
-
-## Signing and iOS VPN entitlement
-
-A working iOS Packet Tunnel requires the `packet-tunnel-provider` Network Extension entitlement and the shared App Group entitlement in the provisioning profiles for both the app and extension. A free Personal Team profile generally cannot provision this capability. A third-party signing certificate is not sufficient unless its provisioning profile grants the required entitlements. Therefore an unsigned IPA is not guaranteed to become a working VPN after signing.
-
-Do not commit certificates, private keys, provisioning profiles, or Apple account credentials.
-
-## Next milestones
-
-1. Complete parsing and conversion of every supported share-link format into sing-box JSON.
-2. Connect the app UI to `NETunnelProviderManager` and persist profiles securely.
-3. Test the Packet Tunnel and Libbox runtime on a physical iPhone.
-4. Add subscription refresh, QR import, latency checks, connection statistics and error recovery.
-5. Produce a correctly provisioned and signed IPA.
+Open [GitHub Actions](https://github.com/eldar2013/ProstoTrafik/actions) and download the artifact from a successful run.
 
 ## Licensing
 
-sing-box is GPL-3.0-or-later with an additional naming clause. See [ATTRIBUTIONS.md](ATTRIBUTIONS.md) and the upstream [sing-box repository](https://github.com/SagerNet/sing-box). Review third-party license obligations before distributing builds.
+The app no longer embeds sing-box in external-client mode. Review the licenses of any third-party components added to the project before distribution.

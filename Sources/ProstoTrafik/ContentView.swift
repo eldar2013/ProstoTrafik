@@ -172,16 +172,25 @@ struct ContentView: View {
                     .font(.system(size: 21, weight: .semibold))
                     .lineLimit(1)
                 Spacer(minLength: 4)
-                Button {
-                    selectedProfile = profile
+                Menu {
+                    Button { selectedProfile = profile } label: {
+                        Label("Подробности", systemImage: "info.circle")
+                    }
+                    if let site = websiteURL(for: profile) {
+                        Button { openURL(site) } label: {
+                            Label("Открыть сайт VPN", systemImage: "safari")
+                        }
+                    }
+                    Button(role: .destructive) { deleteProfile(profile) } label: {
+                        Label("Удалить подписку", systemImage: "trash")
+                    }
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 17, weight: .bold))
                         .frame(width: 34, height: 34)
                         .modifier(LiquidGlassCircle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Действия с \(profile.name)")
+                .accessibilityLabel("Действия с \\(profile.name)")
             }
 
             HStack(alignment: .center) {
